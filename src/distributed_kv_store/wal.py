@@ -16,6 +16,9 @@ class WALRecord:
     version: int
     request_id: str | None
     had_live_entry_before: bool
+    ring_version: int = 0
+    sequence: int = 0
+    origin_node_id: str | None = None
 
     def to_json(self) -> str:
         return json.dumps(
@@ -26,6 +29,9 @@ class WALRecord:
                 "version": self.version,
                 "request_id": self.request_id,
                 "had_live_entry_before": self.had_live_entry_before,
+                "ring_version": self.ring_version,
+                "sequence": self.sequence,
+                "origin_node_id": self.origin_node_id,
             },
             separators=(",", ":"),
             sort_keys=True,
@@ -41,6 +47,9 @@ class WALRecord:
             version=int(payload["version"]),
             request_id=payload.get("request_id"),
             had_live_entry_before=bool(payload.get("had_live_entry_before", False)),
+            ring_version=int(payload.get("ring_version", 0)),
+            sequence=int(payload.get("sequence", 0)),
+            origin_node_id=payload.get("origin_node_id"),
         )
 
 

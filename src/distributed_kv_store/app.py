@@ -143,6 +143,14 @@ def _etag_for_version(version: int) -> str:
 
 
 def _entry_response(entry) -> Response:
-    response = jsonify({"key": entry.key, "value": entry.value, "version": entry.version})
+    response = jsonify(
+        {
+            "key": entry.key,
+            "value": entry.value,
+            "version": entry.version,
+            "ring_version": entry.ring_version,
+            "sequence": entry.sequence,
+        }
+    )
     response.headers["ETag"] = _etag_for_version(entry.version)
     return response
