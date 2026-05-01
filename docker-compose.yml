@@ -1,0 +1,16 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./var/data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz')\""]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  tests:
+    build: .
+    command: ["python", "-m", "unittest", "discover", "-s", "tests", "-v"]
