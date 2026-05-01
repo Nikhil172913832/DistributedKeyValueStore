@@ -7,22 +7,43 @@ from typing import Any
 from flask import Flask, Response, jsonify, request
 from werkzeug.exceptions import BadRequest
 
+from .cluster import ClusterRuntime
 from .store import KVStore, KeyNotFoundError, PreconditionFailedError, RequestConflictError
 
 
-def create_app(data_dir: str | Path | None = None, *, store: KVStore | None = None) -> Flask:
+def create_app(
+    data_dir: str | Path | None = None,
+    *,
+    store: KVStore | None = None,
+    cluster: ClusterRuntime | None = None,
+    node_id: str | None = None,
+) -> Flask:
     app = Flask(__name__)
-    kv_store = store or KVStore.open(_resolve_data_dir(data_dir))
+    if cluster is None:
+        kv_store = store or KVStore.open(_resolve_data_dir(data_dir))
+        resolved_node_id = node_id or "node-1"
+        cluster = ClusterRuntime.single_node(resolved_node_id, kv_store)
+    else:
+        if node_id is None:
+            node_id = cluster.node_ids[0]
+        kv_store = cluster.node(node_id).store
+
     app.extensions["kv_store"] = kv_store
+    app.extensions["cluster"] = cluster
+    app.extensions["node_id"] = node_id or cluster.node_ids[0]
 
     @app.get("/healthz")
     def healthz() -> tuple[dict[str, str], int]:
         return {"status": "ok"}, 200
 
+    @app.get("/v1/cluster/state")
+    def cluster_state():
+        return cluster.stats(), 200
+
     @app.get("/v1/keys/<path:key>")
     def read_key(key: str):
         _ensure_key_present(key)
-        entry = kv_store.get(key)
+        entry = cluster.get(key)
         return _entry_response(entry), 200
 
     @app.put("/v1/keys/<path:key>")
@@ -32,7 +53,7 @@ def create_app(data_dir: str | Path | None = None, *, store: KVStore | None = No
         if "value" not in payload:
             raise BadRequest("request body must contain a value field")
 
-        result = kv_store.put(
+        result = cluster.put(
             key,
             payload["value"],
             request_id=_request_id(),
@@ -45,7 +66,7 @@ def create_app(data_dir: str | Path | None = None, *, store: KVStore | None = No
     @app.delete("/v1/keys/<path:key>")
     def delete_key(key: str):
         _ensure_key_present(key)
-        result = kv_store.delete(key, request_id=_request_id(), if_match=_if_match())
+        result = cluster.delete(key, request_id=_request_id(), if_match=_if_match())
         response = Response(status=204)
         response.headers["ETag"] = _etag_for_version(result.entry.version)
         return response
