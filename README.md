@@ -1,4 +1,4 @@
-# DistributedTaskScheduler
+# Distributed Key Value Store
 
 Distributed key-value store with an HTTP API, append-only WAL durability, consistent-hash partitioning, primary-replica replication, failover, and rebalancing.
 
